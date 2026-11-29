@@ -2,7 +2,7 @@
 "use strict";
 await window.MED_MASTER_READY;
 const EYE_NOTES=Array.isArray(window.MED_NOTES)?window.MED_NOTES:[];
-const RAW_CASES=[...(window.MED_BANK||[]),...(window.MED_EXTRA||[]),...(window.MED_INTEGRATED_CASES||[]),...(window.MED_P2_EXTREME||[]),...(window.MED_MASTER_HARD||[]),...(window.MED_P2_KAKAMED||[])];
+const RAW_CASES=[...(window.MED_BANK||[]),...(window.MED_EXTRA||[]),...(window.MED_INTEGRATED_CASES||[]),...(window.MED_P2_EXTREME||[]),...(window.MED_MASTER_HARD||[]),...(window.MED_P2_KAKAMED||[]),...(window.MED_R_P2_QS||[])];
 const SLIDES=window.MED_SLIDES||[];
 const CONFIG=window.MED_BACKEND||{};
 const CORE_MAP={
@@ -25,7 +25,7 @@ for(const p of PAPER_GROUPS)for(const s of p.subjects)for(const name of s.condit
  tags.push({paper:p.paper,subject:s.name});STUDY_TAGS.set(key,tags);
 }
 function tagsFor(name){return STUDY_TAGS.get(String(name||"").toLowerCase())||[]}
-function caseTags(c){if(c.kakamed)return [{paper:"Paper 2",subject:c.module}];if(c.masterHard&&c.module==="Crossover")return [{paper:"Paper 2",subject:"Crossover"}];const unique=new Map();for(const name of c.coreNames||[])for(const tag of tagsFor(name))if(!c.paper2Only||tag.paper==="Paper 2")unique.set(tag.paper+"|"+tag.subject,tag);return [...unique.values()]}
+function caseTags(c){if(c.reece)return [{paper:"Paper 2",subject:c.module}];if(c.kakamed)return [{paper:"Paper 2",subject:c.module}];if(c.masterHard&&c.module==="Crossover")return [{paper:"Paper 2",subject:"Crossover"}];const unique=new Map();for(const name of c.coreNames||[])for(const tag of tagsFor(name))if(!c.paper2Only||tag.paper==="Paper 2")unique.set(tag.paper+"|"+tag.subject,tag);return [...unique.values()]}
 function subjectOptions(paper){return PAPER_GROUPS.filter(p=>paper==="All"||p.paper===paper).flatMap(p=>p.subjects.map(s=>s.name)).filter((s,i,a)=>a.indexOf(s)===i)}
 function selectOptions(paper,subject,subjectOnly=false){
  const all=subjectOnly?'<option value="All">All subjects</option>':'<option value="All">Both study papers</option>';
@@ -214,6 +214,7 @@ function renderCases(){
  }
  $("view").innerHTML=head("PRACTICE QUESTIONS","Learn from every answer","Choose a subject or a core condition. Answer an SBA to reveal the correct option and its explanation straight away. VSAQs show the expected short answer for self-review.","")+
  '<div class="practice-intro"><strong>EYE1 PRACTICE TESTS — THREE COMPLETE PAPERS:</strong> 48 clinical clusters, 360 questions, immediate SBA/VSAQ feedback, case randomisation and skip-case controls. <a href="cluster-practice.html?paper=EYE1%20Paper%201" style="font-weight:850;color:#3455a5">Open EYE1 practice papers →</a></div>'+
+ '<div class="practice-intro"><strong>R p2 qs · Reece:</strong> 84 Extreme clusters (5/5 editorial), 756 questions from both supplied papers. <a href="cluster-practice.html?paper=Paper%202&amp;bank=reece">Open R p2 qs →</a></div>'+
  '<div class="practice-intro"><strong>P2 KakaMed · Zain Kaka:</strong> 36 Renal/GIT clusters, 288 questions, estimated 3/5 applied or 4/5 hard difficulty. <a href="cluster-practice.html?paper=Paper%202&amp;bank=kakamed">Open KakaMed →</a></div>'+
  '<div class="practice-intro"><strong>Paper 2 focused bank:</strong> 98 clusters across 49 conditions, including new applied mechanisms, pharmacology, data and vertical themes. <a href="cluster-practice.html?paper=Paper%202&amp;bank=focused" style="font-weight:850;color:#3455a5">All focused cases →</a> · <a href="cluster-practice.html?paper=Paper%202&amp;bank=expanded">New applied cases</a> · <a href="cluster-practice.html?paper=Paper%202&amp;bank=sprint">Quick sprint</a> · <a href="cluster-practice.html?paper=Paper%202&amp;bank=mockA">Mock A study</a> · <a href="cluster-practice.html?paper=Paper%202&amp;bank=mockB">Mock B study</a> · <a href="cluster-practice.html?paper=Paper%201">Paper 1 →</a></div>'+
  '<div class="practice-intro">Built around the GEMP1 integrated-assessment examples: one clinical presentation followed by mechanisms, discriminating findings, investigations, data and safe actions. These are original/student-derived questions, not an official Wits examination. Challenge cases use close differential diagnoses and lab interpretation. Study-paper headings are for revision, not guaranteed exam allocation.</div>'+
@@ -242,7 +243,7 @@ function practiceFeedback(c,q,saved){
    Case IDs are de-duplicated within each paper even if a condition crosses subjects.
    The user's study split determines grouping, not official exam allocation. */
 function isHardCase(c){return !!(c.masterHard||c.extreme||c.expansion||/challenge|hard|advanced|expert|extreme/i.test(String(c.difficulty||"")));}
-const FLOW_LEVELS={all:"Full archive · all clusters",easy:"Easy archive · all foundational cases",essential:"Easy · essential cases only",hard:"Hard · clinical reasoning",master:"Master bank · 117 clusters",kakamed:"P2 KakaMed · Zain Kaka"};
+const FLOW_LEVELS={all:"Full archive · all clusters",easy:"Easy archive · all foundational cases",essential:"Easy · essential cases only",hard:"Hard · clinical reasoning",master:"Master bank · 117 clusters",kakamed:"P2 KakaMed · Zain Kaka",reece:"R p2 qs · Extreme 5/5",extreme:"Extreme · all extreme clusters"};
 const flowKey=(paper,level="all")=>level==="all"?paper:paper+"|"+level;
 function flowLabel(key){const [paper,level="all"]=key.split("|");return level==="all"?paper:paper+" · "+FLOW_LEVELS[level];}
 function buildFlowQueues(){
@@ -269,13 +270,14 @@ function buildFlowQueues(){
   // Append new Paper 2 cases so previous continuous-flow indexes remain stable.
   if(p.paper==="Paper 2")for(const c of CASES.filter(c=>c.expansion&&!c.masterHard&&!c.extreme)){const subject=p.subjects.find(s=>s.conditions.some(n=>c.coreNames.some(x=>norm(x)===norm(n))))?.name||"Integrated";add(c,subject);}
   // Keep the original all-question sequence as an unchanged prefix for saved sessions.
-  if(p.paper==="Paper 2")for(const c of CASES.filter(c=>c.extreme||c.masterHard))add(c,c.module||"Integrated");
+  if(p.paper==="Paper 2")for(const c of CASES.filter(c=>!c.reece&&(c.extreme||c.masterHard)))add(c,c.module||"Integrated");
   if(p.paper==="Paper 2")for(const c of CASES.filter(c=>c.kakamed))add(c,c.module);
+  if(p.paper==="Paper 2")for(const c of CASES.filter(c=>c.reece))add(c,c.module);
   const easy=ordered.filter(x=>!isHardCase(x.c));
   // Keep the old easy/all queues untouched for existing saved positions. The new essential deck removes repetitive easy cases by retaining one per core.
   const covered=new Set(),essential=easy.filter(({c,subject})=>{const keys=(c.coreNames.length?c.coreNames:[subject+":"+c.id]).map(n=>norm(n));if(keys.every(k=>covered.has(k)))return false;keys.forEach(k=>covered.add(k));return true;});
   const decks={all:ordered,easy,essential,hard:window.MED_UNIQUE_HARD(ordered.filter(x=>isHardCase(x.c)))};
-  if(p.paper==="Paper 2"){decks.master=ordered.filter(x=>x.c.masterHard);decks.kakamed=ordered.filter(x=>x.c.kakamed);}
+  if(p.paper==="Paper 2"){decks.master=ordered.filter(x=>x.c.masterHard);decks.kakamed=ordered.filter(x=>x.c.kakamed);decks.reece=ordered.filter(x=>x.c.reece);decks.extreme=window.MED_UNIQUE_HARD(ordered.filter(x=>x.c.extreme));}
   for(const [level,deck] of Object.entries(decks)){
    const items=deck.flatMap((item,ci)=>item.c.questions.map((q,qi)=>({c:item.c,q,subject:item.subject,caseIndex:ci,questionIndex:qi})));
    out.set(flowKey(p.paper,level),{paper:p.paper,level,cases:deck,items,subjects:p.subjects.map(s=>s.name)});
@@ -307,7 +309,7 @@ function flowCounts(paper){
   started:!!sess,finished:!!sess?.finished&&sess.index>=pack.items.length};
 }
 function flowPaperCard(p){
- const levels=p.paper==="Paper 2"?["hard","essential","master","kakamed","all","easy"]:["hard","essential","all","easy"];
+ const levels=p.paper==="Paper 2"?["hard","essential","master","kakamed","reece","extreme","all","easy"]:["hard","essential","all","easy"];
  const selected=state.flowDifficulty?.[p.paper];const level=levels.includes(selected)?selected:"hard";const key=flowKey(p.paper,level);
  const pack=FLOW_QUEUES.get(key),progress=flowCounts(key);
  const pct=Math.round(100*progress.answered/Math.max(1,progress.total));

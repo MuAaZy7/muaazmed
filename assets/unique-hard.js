@@ -4,7 +4,7 @@ const norm=s=>String(s||"").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/
 const tokens=s=>new Set(norm(s).split(" ").filter(Boolean));
 const sim=(a,b)=>{let n=0;for(const t of a)if(b.has(t))n++;return n/Math.max(1,a.size+b.size-n);};
 const answer=q=>norm(q.options?.length===4?q.options["ABCD".indexOf(q.answer)]:q.answer);
-const priority=c=>Number(!!c.kakamed)*8+Number(!!c.masterHard)*4+Number(!!c.extreme)*2+Number(!!c.expansion);
+const priority=c=>c.reece?-1:Number(!!c.kakamed)*8+Number(!!c.masterHard)*4+Number(!!c.extreme)*2+Number(!!c.expansion);
 const context=q=>norm(q.context||"");
 const numeric=s=>(String(s||"").match(/\d+(?:[.,]\d+)?/g)||[]).join("|");
 window.MED_UNIQUE_HARD=function(entries){
